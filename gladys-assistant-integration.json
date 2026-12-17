@@ -3,177 +3,347 @@
   "type": "device",
   "name": "Greenely",
   "description": {
-    "en": "Consommation et prix spot (application suédoise)",
-    "fr": "Intégration Greenely pour Gladys Assistant.",
-    "de": "Greenely-Integration für Gladys Assistant.",
-    "es": "Integración de Greenely para Gladys Assistant."
+    "en": "Spot price and energy use from your Greenely account (Sweden)",
+    "fr": "Prix spot et consommation de votre compte Greenely (Suède)",
+    "de": "Spotpreis und Stromverbrauch Ihres Greenely-Kontos (Schweden)",
+    "es": "Precio spot y consumo de tu cuenta Greenely (Suecia)"
   },
   "version": "1.0.0",
   "docker_image": "ghcr.io/gboulvin/gladys-greenely:1.0.0",
-  "gladys_version": ">=5.1.0",
+  "gladys_version": ">=5.3.0",
   "cover_image": "https://raw.githubusercontent.com/gboulvin/gladys-greenely/main/cover.png",
   "categories": ["energy"],
-  "transports": ["local", "cloud"],
+  "transports": ["cloud"],
   "config_schema": [
     {
       "key": "intro",
       "type": "section",
-      "label": { "en": "Getting started", "fr": "Pour commencer" },
+      "label": {
+        "en": "Getting started",
+        "fr": "Pour commencer",
+        "de": "Erste Schritte",
+        "es": "Primeros pasos"
+      },
       "description": {
-        "en": "The demo weather station reads real data from the free Open-Meteo API: pick the coordinates to observe. No account, no API key.",
-        "fr": "La station météo de démonstration lit de vraies données via l'API gratuite Open-Meteo : choisissez les coordonnées à observer. Pas de compte, pas de clé d'API."
+        "en": "Sign in with your Greenely account. Greenely has no public API: the integration uses the one of its mobile app.",
+        "fr": "Connectez-vous avec votre compte Greenely. Greenely n'a pas d'API publique : l'intégration utilise celle de son application mobile.",
+        "de": "Melde dich mit deinem Greenely-Konto an. Greenely hat keine öffentliche API: die Integration nutzt die der Mobile-App.",
+        "es": "Inicia sesión con tu cuenta de Greenely. Greenely no tiene API pública: la integración usa la de su aplicación móvil."
       },
       "links": [
         {
-          "url": "https://open-meteo.com/en/docs",
-          "label": { "en": "Open-Meteo documentation", "fr": "Documentation Open-Meteo" }
+          "url": "https://greenely.com",
+          "label": {
+            "en": "Greenely website",
+            "fr": "Site de Greenely",
+            "de": "Greenely-Website",
+            "es": "Sitio de Greenely"
+          }
         }
       ]
     },
     {
-      "key": "latitude",
-      "type": "number",
-      "label": { "en": "Latitude", "fr": "Latitude" },
-      "description": {
-        "en": "Latitude used for the demo weather sensor.",
-        "fr": "Latitude utilisée par le capteur météo de démonstration."
+      "key": "email",
+      "type": "string",
+      "label": {
+        "en": "E-mail",
+        "fr": "E-mail",
+        "de": "E-Mail",
+        "es": "Correo electrónico"
       },
-      "placeholder": { "en": "e.g. 48.8566", "fr": "ex. 48.8566" },
-      "required": true,
-      "default": 48.8566,
-      "min": -90,
-      "max": 90
+      "description": {
+        "en": "The e-mail of your Greenely account.",
+        "fr": "L'e-mail de votre compte Greenely.",
+        "de": "Die E-Mail deines Greenely-Kontos.",
+        "es": "El correo de tu cuenta Greenely."
+      },
+      "placeholder": {
+        "en": "e.g. anna@example.se",
+        "fr": "ex. anna@example.se",
+        "de": "z. B. anna@example.se",
+        "es": "p. ej. anna@example.se"
+      },
+      "required": true
     },
     {
-      "key": "longitude",
-      "type": "number",
-      "label": { "en": "Longitude", "fr": "Longitude" },
-      "description": {
-        "en": "Longitude used for the demo weather sensor.",
-        "fr": "Longitude utilisée par le capteur météo de démonstration."
+      "key": "password",
+      "type": "secret",
+      "label": {
+        "en": "Password",
+        "fr": "Mot de passe",
+        "de": "Passwort",
+        "es": "Contraseña"
       },
-      "placeholder": { "en": "e.g. 2.3522", "fr": "ex. 2.3522" },
-      "required": true,
-      "default": 2.3522,
-      "min": -180,
-      "max": 180
-    },
-    {
-      "key": "unit",
-      "type": "select",
-      "label": { "en": "Temperature unit", "fr": "Unité de température" },
-      "required": false,
-      "default": "celsius",
-      "options": [
-        { "value": "celsius", "label": { "en": "Celsius", "fr": "Celsius" } },
-        { "value": "fahrenheit", "label": { "en": "Fahrenheit", "fr": "Fahrenheit" } }
-      ]
+      "description": {
+        "en": "The password of your Greenely account. It stays in Gladys.",
+        "fr": "Le mot de passe de votre compte Greenely. Il reste dans Gladys.",
+        "de": "Das Passwort deines Greenely-Kontos. Es bleibt in Gladys.",
+        "es": "La contraseña de tu cuenta Greenely. Se queda en Gladys."
+      },
+      "required": true
     },
     {
       "key": "poll_frequency",
       "type": "number",
-      "label": { "en": "Refresh interval (s)", "fr": "Intervalle de rafraîchissement (s)" },
+      "label": {
+        "en": "Refresh interval (s)",
+        "fr": "Intervalle de rafraîchissement (s)",
+        "de": "Aktualisierungsintervall (s)",
+        "es": "Intervalo de actualización (s)"
+      },
       "description": {
-        "en": "How often sensors are polled, in seconds (one minute minimum).",
-        "fr": "Fréquence d'interrogation des capteurs, en secondes (une minute minimum)."
+        "en": "How often prices and consumption are read, in seconds (one minute minimum).",
+        "fr": "Fréquence de lecture des prix et de la consommation, en secondes (une minute minimum).",
+        "de": "Wie oft Preise und Verbrauch gelesen werden, in Sekunden (mindestens eine Minute).",
+        "es": "Cada cuánto se leen precios y consumo, en segundos (mínimo un minuto)."
       },
       "required": false,
-      "default": 300,
+      "default": 900,
       "min": 60,
       "max": 3600
+    },
+    {
+      "key": "low_price_threshold",
+      "type": "number",
+      "label": {
+        "en": "Low price threshold (SEK/kWh)",
+        "fr": "Seuil de prix bas (SEK/kWh)",
+        "de": "Schwelle für niedrigen Preis (SEK/kWh)",
+        "es": "Umbral de precio bajo (SEK/kWh)"
+      },
+      "description": {
+        "en": "The \"Price low\" trigger fires when the spot price falls to this value or below. 0 turns it off.",
+        "fr": "Le déclencheur « Prix bas » part quand le prix spot descend à cette valeur ou moins. 0 le désactive.",
+        "de": "Der Auslöser „Preis niedrig“ startet, wenn der Spotpreis diesen Wert erreicht oder unterschreitet. 0 schaltet ihn aus.",
+        "es": "El disparador «Precio bajo» se activa cuando el precio spot baja a este valor o menos. 0 lo desactiva."
+      },
+      "required": false,
+      "default": 0,
+      "min": 0,
+      "max": 100
+    },
+    {
+      "key": "high_price_threshold",
+      "type": "number",
+      "label": {
+        "en": "High price threshold (SEK/kWh)",
+        "fr": "Seuil de prix élevé (SEK/kWh)",
+        "de": "Schwelle für hohen Preis (SEK/kWh)",
+        "es": "Umbral de precio alto (SEK/kWh)"
+      },
+      "description": {
+        "en": "The \"Price high\" trigger fires when the spot price rises to this value or above. 0 turns it off.",
+        "fr": "Le déclencheur « Prix élevé » part quand le prix spot monte à cette valeur ou plus. 0 le désactive.",
+        "de": "Der Auslöser „Preis hoch“ startet, wenn der Spotpreis diesen Wert erreicht oder überschreitet. 0 schaltet ihn aus.",
+        "es": "El disparador «Precio alto» se activa cuando el precio spot sube a este valor o más. 0 lo desactiva."
+      },
+      "required": false,
+      "default": 0,
+      "min": 0,
+      "max": 100
     }
   ],
   "actions": [
     {
-      "key": "test_weather",
-      "label": { "en": "Test the weather provider", "fr": "Tester le fournisseur météo" },
+      "key": "test_login",
+      "label": {
+        "en": "Test the connection",
+        "fr": "Tester la connexion",
+        "de": "Verbindung testen",
+        "es": "Probar la conexión"
+      },
       "timeout_seconds": 30
-    },
-    {
-      "key": "identify",
-      "label": { "en": "Identify a device", "fr": "Identifier un appareil" },
-      "fields": [
-        {
-          "key": "device",
-          "type": "select",
-          "source": "devices",
-          "label": { "en": "Device", "fr": "Appareil" },
-          "required": true
-        }
-      ]
     }
   ],
   "scene_triggers": [
     {
-      "key": "motion_detected",
-      "label": { "en": "Motion detected", "fr": "Mouvement détecté" },
+      "key": "price_low",
+      "label": {
+        "en": "Price low",
+        "fr": "Prix bas",
+        "de": "Preis niedrig",
+        "es": "Precio bajo"
+      },
       "description": {
-        "en": "A demo motion sensor saw a person or an animal move.",
-        "fr": "Un détecteur de démonstration a vu bouger une personne ou un animal."
+        "en": "The spot price just fell to the low threshold or below.",
+        "fr": "Le prix spot vient de descendre au seuil bas ou en dessous.",
+        "de": "Der Spotpreis ist gerade auf die niedrige Schwelle oder darunter gefallen.",
+        "es": "El precio spot acaba de bajar al umbral bajo o menos."
       },
       "fields": [
         {
           "key": "device",
           "type": "select",
           "source": "devices",
-          "label": { "en": "Sensor", "fr": "Détecteur" }
-        },
-        {
-          "key": "target",
-          "type": "multi_select",
-          "label": { "en": "What moved", "fr": "Ce qui a bougé" },
-          "options": [
-            { "value": "person", "label": { "en": "Person", "fr": "Personne" } },
-            { "value": "animal", "label": { "en": "Animal", "fr": "Animal" } }
-          ]
+          "label": {
+            "en": "Home",
+            "fr": "Logement",
+            "de": "Zuhause",
+            "es": "Vivienda"
+          }
         }
       ],
       "variables": [
         {
-          "key": "target",
-          "type": "string",
-          "label": { "en": "What moved", "fr": "Ce qui a bougé" }
+          "key": "price",
+          "type": "number",
+          "label": {
+            "en": "Spot price (SEK/kWh)",
+            "fr": "Prix spot (SEK/kWh)",
+            "de": "Spotpreis (SEK/kWh)",
+            "es": "Precio spot (SEK/kWh)"
+          }
+        },
+        {
+          "key": "threshold",
+          "type": "number",
+          "label": {
+            "en": "Threshold (SEK/kWh)",
+            "fr": "Seuil (SEK/kWh)",
+            "de": "Schwelle (SEK/kWh)",
+            "es": "Umbral (SEK/kWh)"
+          }
+        }
+      ]
+    },
+    {
+      "key": "price_high",
+      "label": {
+        "en": "Price high",
+        "fr": "Prix élevé",
+        "de": "Preis hoch",
+        "es": "Precio alto"
+      },
+      "description": {
+        "en": "The spot price just rose to the high threshold or above.",
+        "fr": "Le prix spot vient de monter au seuil élevé ou au-dessus.",
+        "de": "Der Spotpreis ist gerade auf die hohe Schwelle oder darüber gestiegen.",
+        "es": "El precio spot acaba de subir al umbral alto o más."
+      },
+      "fields": [
+        {
+          "key": "device",
+          "type": "select",
+          "source": "devices",
+          "label": {
+            "en": "Home",
+            "fr": "Logement",
+            "de": "Zuhause",
+            "es": "Vivienda"
+          }
+        }
+      ],
+      "variables": [
+        {
+          "key": "price",
+          "type": "number",
+          "label": {
+            "en": "Spot price (SEK/kWh)",
+            "fr": "Prix spot (SEK/kWh)",
+            "de": "Spotpreis (SEK/kWh)",
+            "es": "Precio spot (SEK/kWh)"
+          }
+        },
+        {
+          "key": "threshold",
+          "type": "number",
+          "label": {
+            "en": "Threshold (SEK/kWh)",
+            "fr": "Seuil (SEK/kWh)",
+            "de": "Schwelle (SEK/kWh)",
+            "es": "Umbral (SEK/kWh)"
+          }
         }
       ]
     }
   ],
   "scene_actions": [
     {
-      "key": "identify_device",
-      "label": { "en": "Identify a device", "fr": "Identifier un appareil" },
-      "description": {
-        "en": "Make a device signal itself (the demo light blinks).",
-        "fr": "Fait se signaler un appareil (la lampe de démonstration clignote)."
+      "key": "refresh_data",
+      "label": {
+        "en": "Refresh Greenely data",
+        "fr": "Rafraîchir les données Greenely",
+        "de": "Greenely-Daten aktualisieren",
+        "es": "Actualizar datos de Greenely"
       },
-      "timeout_seconds": 15,
+      "description": {
+        "en": "Read the spot price and the consumption now, without waiting for the next refresh.",
+        "fr": "Lit le prix spot et la consommation maintenant, sans attendre le prochain rafraîchissement.",
+        "de": "Liest Spotpreis und Verbrauch sofort, ohne die nächste Aktualisierung abzuwarten.",
+        "es": "Lee el precio spot y el consumo ahora, sin esperar a la próxima actualización."
+      },
+      "timeout_seconds": 30,
       "fields": [
         {
           "key": "device",
           "type": "select",
           "source": "devices",
-          "label": { "en": "Device", "fr": "Appareil" },
-          "required": true
+          "label": {
+            "en": "Home",
+            "fr": "Logement",
+            "de": "Zuhause",
+            "es": "Vivienda"
+          },
+          "description": {
+            "en": "Leave empty to refresh every home.",
+            "fr": "Laisser vide pour tous les logements.",
+            "de": "Leer lassen für alle Zuhause.",
+            "es": "Vacío para todas las viviendas."
+          }
         }
       ],
       "outputs": [
         {
-          "key": "signalled",
+          "key": "refreshed",
           "type": "boolean",
-          "label": { "en": "Device signalled", "fr": "Appareil signalé" }
+          "label": {
+            "en": "Data refreshed",
+            "fr": "Données rafraîchies",
+            "de": "Daten aktualisiert",
+            "es": "Datos actualizados"
+          }
+        },
+        {
+          "key": "spot_price",
+          "type": "number",
+          "label": {
+            "en": "Spot price (SEK/kWh)",
+            "fr": "Prix spot (SEK/kWh)",
+            "de": "Spotpreis (SEK/kWh)",
+            "es": "Precio spot (SEK/kWh)"
+          }
+        },
+        {
+          "key": "consumption_today",
+          "type": "number",
+          "label": {
+            "en": "Consumption today (kWh)",
+            "fr": "Consommation du jour (kWh)",
+            "de": "Verbrauch heute (kWh)",
+            "es": "Consumo de hoy (kWh)"
+          }
         }
       ]
     }
   ],
   "widgets": [
     {
-      "key": "demo_status",
-      "label": { "en": "Demo status", "fr": "État de la démo" },
-      "description": {
-        "en": "Live temperature and plug power, plug connection and observed location.",
-        "fr": "Température et puissance en direct, connexion de la prise, position observée."
+      "key": "greenely_status",
+      "label": {
+        "en": "Greenely",
+        "fr": "Greenely",
+        "de": "Greenely",
+        "es": "Greenely"
       },
-      "icon": "activity",
-      "action_timeout_seconds": 15
+      "description": {
+        "en": "Live spot price and consumption today, price level and a refresh button.",
+        "fr": "Prix spot et consommation du jour en direct, niveau de prix et bouton de rafraîchissement.",
+        "de": "Spotpreis und Verbrauch heute live, Preisniveau und Aktualisieren-Schaltfläche.",
+        "es": "Precio spot y consumo de hoy en directo, nivel de precio y botón de actualizar."
+      },
+      "icon": "zap",
+      "action_timeout_seconds": 30
     }
-  ]
+  ],
+  "countries": ["SE"]
 }

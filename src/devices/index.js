@@ -1,153 +1,173 @@
 // -----------------------------------------------------------------------------
-// Device registry.
-//
-// Add or remove device types here. Each device lives in its own file and
-// exposes the same shape:
-//   - key                        : short identifier (used in logs)
-//   - deviceExternalId(gladys)   : the device external_id (for dispatch)
-//   - buildDevice(gladys, config): the discovery payload sent to Gladys. Every
-//     feature carries `name`, `min`, `max`, `read_only` and `has_feedback`,
-//     even a text or image one (min: 0, max: 0): see switchDevice.js
-//   - onPoll(gladys, config)      (optional): periodic read, for a device
-//     published with a `poll_frequency` (see createPoller below)
-//   - onSetValue(gladys, {...})   (optional): run a user command
-//   - onGetImage(gladys, {...})   (optional): fresh camera capture, resolved
-//     as an `image/jpg;base64,...` string (cameras only)
-//   - startPush(gladys, config)   (optional): subscribe to a real-time stream
-//   - transport(gladys, config)   (optional): effective transport of the
-//     device, shown as a badge in Gladys. Either a plain string ('local' |
-//     'cloud' | 'unreachable') or an object `{ transport, degraded, message }`
-//     to also flag the "works, but not nominal" state (orange dot + tooltip)
-//   - identify(gladys, {...})     (optional): make the physical device signal
-//     itself (blink...), used by the `identify` manifest action
-//   - actions                     (optional): manifest action handlers, keyed
-//     by the action `key` declared in gladys-assistant-integration.json
-//   - sceneTriggers               (optional): keys of the manifest
-//     `scene_triggers` the device fires with `gladys.publishSceneEvent`
+// Greenely service: the facilities of the account, their refresh, and the scene
+// events fired when the spot price crosses a threshold. One instance serves
+// the entry point, the scene actions and the widget.
 // -----------------------------------------------------------------------------
 
-import { DEVICE_POLL_FREQUENCIES } from '@gladysassistant/integration-sdk';
-import { weatherStation } from './weatherStation.js';
-import { switchDevice } from './switchDevice.js';
-import { light } from './light.js';
-import { plug } from './plug.js';
-import { motionSensor } from './motionSensor.js';
-import { camera } from './camera.js';
+import { createLogger, DEVICE_POLL_FREQUENCIES } from '@gladysassistant/integration-sdk';
+import { GreenelyClient } from '../greenely.js';
+import { buildFacilityDevice, DEVICE_TYPE, FEATURE, FEATURE_VALUES } from './facility.js';
 
-export const DEVICE_BLUEPRINTS = [weatherStation, switchDevice, light, plug, motionSensor, camera];
+const logger = createLogger({ name: 'greenely' });
 
-// Every scene trigger key the devices fire: each one must be declared in the
-// manifest `scene_triggers` field, or the core answers 404 (see the tests).
-export const SCENE_TRIGGER_KEYS = DEVICE_BLUEPRINTS.flatMap((bp) => bp.sceneTriggers ?? []);
-
-/**
- * Build the discovery payload for Gladys (all devices).
- */
-export function buildDiscoveredDevices(gladys, config) {
-  return DEVICE_BLUEPRINTS.map((bp) => bp.buildDevice(gladys, config));
-}
-
-/**
- * Find the blueprint that owns a given device, from its external_id
- * (used to route onPoll / onSetValue / onGetImage to the right device).
- */
-export function findBlueprintByDevice(gladys, device) {
-  return DEVICE_BLUEPRINTS.find((bp) => bp.deviceExternalId(gladys) === device.external_id);
-}
+// Scene trigger keys, as declared in the manifest. Keys are forever.
+export const PRICE_LOW_TRIGGER = 'price_low';
+export const PRICE_HIGH_TRIGGER = 'price_high';
+export const SCENE_TRIGGER_KEYS = [PRICE_LOW_TRIGGER, PRICE_HIGH_TRIGGER];
 
 // Gladys' poll ticks drift by a few milliseconds: a read due within the next
-// half-minute runs now, so a 300 s interval does not slip to 360 s.
+// half-minute runs now, so a 900 s interval does not slip to 960 s.
 const POLL_TOLERANCE_MS = DEVICE_POLL_FREQUENCIES.EVERY_MINUTES / 2;
 
-/**
- * Create the `onPoll` dispatcher: route the poll to the owner blueprint, at
- * the refresh interval the user chose (`poll_frequency` config, in seconds).
- *
- * Gladys polls a device at a fixed pace, read once when the device is
- * created and at most once a minute (DEVICE_POLL_FREQUENCIES). The polled
- * devices declare that minute, and the slower interval of the config is
- * applied here by skipping the polls in between: the user can change it at
- * any time, without re-creating the devices.
- *
- * Resolves `true` when the device was read, `false` when the poll was
- * skipped. A read that throws is retried at the next poll.
- */
-export function createPoller() {
-  const lastReads = new Map();
-  return async function pollDevice(gladys, device, config) {
-    const blueprint = findBlueprintByDevice(gladys, device);
-    if (!blueprint || typeof blueprint.onPoll !== 'function') {
+/** Which price band a spot price is in, given the thresholds (0 = disabled). */
+export function priceBand(price, config) {
+  if (price === null) {
+    return null;
+  }
+  if (config.low_price_threshold > 0 && price <= config.low_price_threshold) {
+    return 'low';
+  }
+  if (config.high_price_threshold > 0 && price >= config.high_price_threshold) {
+    return 'high';
+  }
+  return 'normal';
+}
+
+export class GreenelyService {
+  constructor(gladys, { createClient = (credentials) => new GreenelyClient(credentials) } = {}) {
+    this.gladys = gladys;
+    this.createClient = createClient;
+    this.config = null;
+    this.client = null;
+    this.facilities = [];
+    // facility id -> { values, updatedAt, band }
+    this.snapshots = new Map();
+    this.lastReads = new Map();
+  }
+
+  setConfig(config) {
+    const changed =
+      !this.config ||
+      config.email !== this.config.email ||
+      config.password !== this.config.password;
+    this.config = config;
+    if (changed) {
+      this.client = null;
+    }
+  }
+
+  get hasCredentials() {
+    return Boolean(this.config?.email && this.config?.password);
+  }
+
+  #client() {
+    if (!this.hasCredentials) {
+      throw new Error('Set the Greenely e-mail and password first.');
+    }
+    this.client ??= this.createClient({
+      email: this.config.email,
+      password: this.config.password,
+    });
+    return this.client;
+  }
+
+  /** Discovery: the facilities of the account, as device payloads. */
+  async discover() {
+    this.facilities = await this.#client().getFacilities();
+    logger.info(`Found ${this.facilities.length} facility(ies)`);
+    return this.facilities.map((facility) => buildFacilityDevice(this.gladys, facility));
+  }
+
+  async discoverIfNeeded() {
+    if (this.facilities.length === 0) {
+      await this.discover();
+    }
+  }
+
+  /** Check the credentials, resolve the number of facilities found. */
+  async testLogin() {
+    const client = this.#client();
+    await client.login();
+    return (await client.getFacilities()).length;
+  }
+
+  facilityIdOf(device) {
+    return this.facilities.find(
+      (facility) => this.gladys.externalIds(DEVICE_TYPE, facility.id).device === device.external_id,
+    )?.id;
+  }
+
+  /** Features of a facility, for the widget tiles. Null when unknown. */
+  featureIds(facilityId) {
+    const ids = this.gladys.externalIds(DEVICE_TYPE, facilityId);
+    return Object.fromEntries(Object.values(FEATURE).map((key) => [key, ids.feature(key)]));
+  }
+
+  /**
+   * Read a facility, publish its states and fire the price triggers.
+   * Resolves the values read (null where Greenely has no data yet).
+   */
+  async refresh(facilityId, now = new Date()) {
+    const values = await this.#client().readFacility(facilityId, now);
+    const ids = this.gladys.externalIds(DEVICE_TYPE, facilityId);
+    const states = Object.entries(FEATURE_VALUES)
+      .filter(([, valueKey]) => values[valueKey] !== null)
+      .map(([featureKey, valueKey]) => ({
+        device_feature_external_id: ids.feature(featureKey),
+        state: values[valueKey],
+      }));
+    if (states.length > 0) {
+      await this.gladys.publishStates(states);
+    }
+    const previous = this.snapshots.get(facilityId);
+    const band = priceBand(values.spotPrice, this.config);
+    this.snapshots.set(facilityId, { values, updatedAt: now, band });
+    // One event per TRANSITION into a band: never one per poll. No event on
+    // the first read, which only tells where the price is, not that it moved.
+    if (previous?.band && band !== previous.band) {
+      await this.#fireBand(ids.device, band, values.spotPrice);
+    }
+    return values;
+  }
+
+  async #fireBand(deviceId, band, price) {
+    const trigger = { low: PRICE_LOW_TRIGGER, high: PRICE_HIGH_TRIGGER }[band];
+    if (!trigger) {
+      return;
+    }
+    const threshold =
+      band === 'low' ? this.config.low_price_threshold : this.config.high_price_threshold;
+    await this.gladys.publishSceneEvent(trigger, { device: deviceId, price, threshold });
+  }
+
+  /** Refresh every facility; one failing home does not stop the others. */
+  async refreshAll(now = new Date()) {
+    await this.discoverIfNeeded();
+    const results = [];
+    for (const facility of this.facilities) {
+      results.push({ facility, values: await this.refresh(facility.id, now) });
+    }
+    return results;
+  }
+
+  /** `onPoll` dispatcher at the user's interval. Resolves true when read. */
+  async poll(device, now = Date.now()) {
+    if (this.hasCredentials) {
+      await this.discoverIfNeeded();
+    }
+    const facilityId = this.facilityIdOf(device);
+    if (facilityId === undefined) {
       return false;
     }
-    const now = Date.now();
-    const lastRead = lastReads.get(device.external_id);
+    const lastRead = this.lastReads.get(facilityId);
     if (
       lastRead !== undefined &&
-      now - lastRead < config.poll_frequency * 1000 - POLL_TOLERANCE_MS
+      now - lastRead < this.config.poll_frequency * 1000 - POLL_TOLERANCE_MS
     ) {
       return false;
     }
-    await blueprint.onPoll(gladys, config);
-    lastReads.set(device.external_id, now);
+    await this.refresh(facilityId, new Date(now));
+    this.lastReads.set(facilityId, now);
     return true;
-  };
-}
-
-/**
- * Build the `publishTransports` payload: one entry per blueprint that reports
- * its effective transport (dual-channel devices). Devices with a single,
- * obvious channel simply do not implement `transport()`.
- *
- * A blueprint returns either a plain transport string, or an object
- * `{ transport, degraded, message }` when it needs to flag a degraded state
- * (SDK v0.7+): "it works, but not in the nominal mode" — e.g. local preferred
- * but refused, falling back to cloud. Entries WITHOUT `degraded` clear a
- * previously published degraded state, so nominal blueprints have nothing
- * special to do.
- */
-export function buildTransportEntries(gladys, config) {
-  return DEVICE_BLUEPRINTS.filter((bp) => typeof bp.transport === 'function').map((bp) => {
-    const reported = bp.transport(gladys, config);
-    const entry = typeof reported === 'string' ? { transport: reported } : reported;
-    return { external_id: bp.deviceExternalId(gladys), ...entry };
-  });
-}
-
-/**
- * Make a device signal itself (blink...) so the user can spot it among
- * identical hardware. Resolves `false` when the device has no way to.
- *
- * Written once, reached from three surfaces: the `identify` manifest action
- * (Configuration screen), the `identify_device` scene action (src/scenes.js)
- * and the button of the `demo_status` dashboard widget (src/widgets.js).
- */
-export async function signalDevice(gladys, externalId, config) {
-  const blueprint = findBlueprintByDevice(gladys, { external_id: externalId });
-  if (!blueprint || typeof blueprint.identify !== 'function') {
-    return false;
   }
-  await blueprint.identify(gladys, { config });
-  return true;
-}
-
-/**
- * Handler of the `identify` manifest action: make the chosen device signal
- * itself, and say so under the button.
- *
- * `externalId` comes from the action's dynamic select (`"source": "devices"`
- * in the manifest): the Configuration screen populates the options with the
- * integration's OWN created devices (label = device name, value =
- * external_id), so the user never copies an identifier by hand.
- */
-export async function identifyDevice(gladys, externalId, config) {
-  if (!(await signalDevice(gladys, externalId, config))) {
-    return {
-      en: 'This device has no way to signal itself.',
-      fr: 'Cet appareil ne peut pas se signaler.',
-    };
-  }
-  return {
-    en: 'Look around: the device is signalling itself.',
-    fr: "Regardez autour de vous : l'appareil se signale.",
-  };
 }

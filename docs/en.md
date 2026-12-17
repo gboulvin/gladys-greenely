@@ -1,6 +1,6 @@
 # Greenely
 
-Consommation et prix spot (application suédoise)
+Spot price and energy use from your Greenely account (Sweden).
 
 ## Installation
 
@@ -10,11 +10,19 @@ Consommation et prix spot (application suédoise)
 
 ## Configuration
 
-Open the **Configuration** tab of the integration and fill in the requested fields. Each field is explained on the screen. Save: the integration connects and shows its status.
+Open the **Configuration** tab and enter the **e-mail** and **password** of your Greenely account, then press **Test the connection**. Optional: the refresh interval (15 minutes by default) and two price thresholds in SEK/kWh for the scene triggers (0 turns a trigger off).
+
+Greenely has no public API: the integration uses the one of the Greenely mobile app, which can change without notice. Your password stays in Gladys and is only sent to Greenely.
 
 ## Usage
 
-The devices found by the integration show up in Gladys. You can add them to your dashboards and use them in your scenes.
+Run a **discovery**: each home of your account appears as a device with four sensors: spot price, spot price of the next hour (SEK/kWh, shown without a unit because Gladys has no krona unit), consumption today and consumption of the last hour (kWh). Add them to your dashboards.
+
+## Scenes and dashboards
+
+- **Triggers**: _Price low_ and _Price high_ fire once when the spot price crosses the matching threshold (variables: price, threshold).
+- **Action**: _Refresh Greenely data_ reads the values now and returns the spot price and the consumption of the day.
+- **Widget**: _Greenely_ shows the live spot price and consumption, the price level and a refresh button.
 
 ## Help
 

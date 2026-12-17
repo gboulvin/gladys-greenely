@@ -1,8 +1,8 @@
 # Greenely
 
-Consommation et prix spot (application suédoise)
+Spot price and energy consumption of a Greenely account (Sweden, cloud).
 
-_Intégration Greenely pour Gladys Assistant._
+_Prix spot et consommation d'un compte Greenely (Suède, cloud)._
 
 An external integration for [Gladys Assistant](https://gladysassistant.com), built with the official SDK [`@gladysassistant/integration-sdk`](https://github.com/GladysAssistant/integration-sdk-js) (`^0.16.1`), from the [official JavaScript template](https://github.com/GladysAssistant/integration-template-js).
 

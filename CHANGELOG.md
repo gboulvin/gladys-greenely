@@ -13,5 +13,13 @@ the notes of the version's GitHub Release.
 ### Added
 
 - First version of the Greenely integration, created from the Gladys JavaScript template.
+- Cloud connection to a Greenely account (Sweden only): one device per home with the spot price, the next-hour price, the consumption of the day and of the last hour.
+- Scene triggers _Price low_ and _Price high_, fired when the spot price crosses a configurable threshold.
+- Scene action _Refresh Greenely data_, dashboard widget _Greenely_ and a _Test the connection_ button.
+- Descriptions, manifest texts and documentation in English, French, German and Spanish; a cover image drawn for the integration.
+
+### Removed
+
+- The demonstration devices, scene trigger, action and widget of the template, and the Open-Meteo example.
 
 [Unreleased]: https://github.com/gboulvin/gladys-greenely/commits/main
