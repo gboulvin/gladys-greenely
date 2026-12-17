@@ -10,6 +10,8 @@ the notes of the version's GitHub Release.
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-17
+
 ### Added
 
 - First version of the Greenely integration, created from the Gladys JavaScript template.
@@ -22,4 +24,5 @@ the notes of the version's GitHub Release.
 
 - The demonstration devices, scene trigger, action and widget of the template, and the Open-Meteo example.
 
-[Unreleased]: https://github.com/gboulvin/gladys-greenely/commits/main
+[Unreleased]: https://github.com/gboulvin/gladys-greenely/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/gboulvin/gladys-greenely/releases/tag/v1.1.0
