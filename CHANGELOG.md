@@ -10,6 +10,8 @@ the notes of the version's GitHub Release.
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-12-24
+
 ### Security
 
 - Runtime dependency `ws` updated to 8.23.4 (GHSA-37g9-w4hg-h9qr: memory exhaustion through unbounded automatic pong replies).
@@ -28,5 +30,6 @@ the notes of the version's GitHub Release.
 
 - The demonstration devices, scene trigger, action and widget of the template, and the Open-Meteo example.
 
-[Unreleased]: https://github.com/gboulvin/gladys-greenely/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/gboulvin/gladys-greenely/compare/v1.1.1...HEAD
+[1.1.1]: https://github.com/gboulvin/gladys-greenely/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/gboulvin/gladys-greenely/releases/tag/v1.1.0
